@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Дешифратор</title>
+    <style>
+        /* Твой CSS (без изменений) */
+        :root {
+            --primary-color: #4CAF50; /* Green */
+            --primary-dark-color: #388E3C;
+            --secondary-color: #2196F3; /* Blue */
+            --secondary-dark-color: #1976D2;
+            --background-color: #f0f2f5;
+            --card-background-color: #ffffff;
+            --text-color: #333;
+            --border-color: #ddd;
+            --danger-color: #f44336;
+            --danger-dark-color: #d32f2f;
+
+            --spacing-xs: clamp(0.25rem, 1vw, 0.5rem);
+            --spacing-sm: clamp(0.5rem, 2vw, 1rem);
+            --spacing-md: clamp(1rem, 4vw, 1.5rem);
+            --spacing-lg: clamp(1.5rem, 6vw, 2rem);
+            --spacing-xl: clamp(2rem, 8vw, 3rem);
+
+            --font-size-sm: clamp(0.8rem, 2vw, 0.9rem);
+            --font-size-md: clamp(1rem, 2.5vw, 1.1rem);
+            --font-size-lg: clamp(1.2rem, 3vw, 1.4rem);
+            --font-size-xl: clamp(1.5rem, 4vw, 1.8rem);
+            --font-size-xxl: clamp(2rem, 5vw, 2.5rem);
+        }
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--background-color);
+            font-family: Helvetica, Arial, sans-serif;
+            color: var(--text-color);
+            user-select: none;
+            -webkit-touch-callout: none;
+            line-height: 1.6;
+        }
+
+        #app-container {
+            width: min(90vw, 1200px);
+            max-height: 90vh;
+            overflow-y: auto;
+            background-color: var(--card-background-color);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            padding: var(--spacing-lg);
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-md);
+            box-sizing: border-box;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: var(--primary-dark-color);
+            margin: 0 0 var(--spacing-md) 0;
+            font-size: var(--font-size-xxl);
+        }
+
+        h2 {
+            font-size: var(--font-size-xl);
+            margin-top: var(--spacing-lg);
+            border-top: 1px solid var(--border-color);
+            padding-top: var(--spacing-md);
+        }
+
+        .input-section, .management-section, .add-cipher-section {
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-sm);
+        }
+
+        label {
+            font-weight: bold;
+            font-size: var(--font-size-md);
+        }
+
+        input[type="text"] {
+            padding: var(--spacing-sm);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: var(--font-size-md);
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: var(--spacing-sm) var(--spacing-md);
+            border: none;
+            border-radius: 8px;
+            font-size: var(--font-size-md);
+            cursor: pointer;
+            color: white;
+            background-color: var(--primary-color);
+        }
+
+        .result-section {
+            background-color: #e8f5e9;
+            border-left: 5px solid var(--primary-color);
+            padding: var(--spacing-md);
+            border-radius: 8px;
+        }
+
+        .add-cipher-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: var(--spacing-sm);
+        }
+
+        #cipherList {
+            list-style: none;
+            padding: 0;
+            margin: var(--spacing-md) 0 0 0;
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-xs);
+        }
+
+        #cipherList li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #f9f9f9;
+            padding: var(--spacing-sm);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            font-size: var(--font-size-sm);
+            gap: var(--spacing-sm);
+        }
+    </style>
+</head>
+<body>
+    <div id="app-container">
+        <h1>Дешифратор 🔐</h1>
+
+        <div class="input-section">
+            <label for="cipherInput">Введите текст для расшифровки:</label>
+            <input type="text" id="cipherInput" placeholder="Например, 'привет мир'">
+            <button id="decodeButton">Расшифровать 🔍</button>
+        </div>
+
+        <div class="result-section">
+            <p>Расшифровка:</p>
+            <p id="decryptionResult">Ожидание ввода...</p>
+        </div>
+
+        <h2>Управление шифрами ⚙️</h2>
+
+        <div class="add-cipher-section">
+            <input type="text" id="newCipherKey" placeholder="Новый шифр (ключ)">
+            <input type="text" id="newCipherValue" placeholder="Расшифровка (значение)">
+            <button id="addCipherButton">Добавить/Обновить ➕</button>
+        </div>
+
+        <ul id="cipherList"></ul>
+        <button id="clearAllButton" class="danger-button">Очистить все шифры 🗑️</button>
+    </div>
+
+    <script>
+        const APP_STORAGE_KEY = 'DECODER_APP_STORAGE_KEY';
+        let decoderMap = {};
+
+        const cipherInput = document.getElementById('cipherInput');
+        const decodeButton = document.getElementById('decodeButton');
+        const decryptionResult = document.getElementById('decryptionResult');
+        const newCipherKeyInput = document.getElementById('newCipherKey');
+        const newCipherValueInput = document.getElementById('newCipherValue');
+        const addCipherButton = document.getElementById('addCipherButton');
+        const cipherList = document.getElementById('cipherList');
+        const clearAllButton = document.getElementById('clearAllButton');
+
+        function saveCiphers() {
+            localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(decoderMap));
+        }
+
+        function loadCiphers() {
+            const saved = localStorage.getItem(APP_STORAGE_KEY);
+            if (saved) decoderMap = JSON.parse(saved);
+            else {
+                decoderMap = { "привет": "hello", "мир": "world" };
+                saveCiphers();
+            }
+            renderList();
+        }
+
+        function renderList() {
+            cipherList.innerHTML = '';
+            const keys = Object.keys(decoderMap);
+            keys.forEach(k => {
+                const li = document.createElement('li');
+                li.textContent = `${k} ➡️ ${decoderMap[k]}`;
+                cipherList.appendChild(li);
+            });
+        }
+
+        function decode() {
+            const input = cipherInput.value.trim().toLowerCase();
+            const result = input.split(/\s+/).map(w => decoderMap[w] || w).join(' ');
+            decryptionResult.textContent = result || 'Ничего не найдено';
+        }
+
+        decodeButton.onclick = decode;
+        cipherInput.oninput = decode;
+        addCipherButton.onclick = () => {
+            const k = newCipherKeyInput.value.trim().toLowerCase();
+            const v = newCipherValueInput.value.trim();
+            if (!k || !v) return;
+            decoderMap[k] = v;
+            saveCiphers(); renderList();
+            newCipherKeyInput.value = ''; newCipherValueInput.value = '';
+        };
+        clearAllButton.onclick = () => {
+            decoderMap = {}; saveCiphers(); renderList(); decryptionResult.textContent = 'Ожидание ввода...';
+        };
+
+        document.addEventListener('DOMContentLoaded', loadCiphers);
+    </script>
+</body>
+</html>
